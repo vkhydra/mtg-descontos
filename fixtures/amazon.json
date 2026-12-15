@@ -1,0 +1,11 @@
+{"SearchResult": {"Items": [
+ {"ASIN": "B000000001", "DetailPageURL": "https://www.amazon.com.br/dp/B000000001",
+  "ItemInfo": {"Title": {"DisplayValue": "Magic: The Gathering Edge of Eternities Bundle"}, "ByLineInfo": {"Brand": {"DisplayValue": "Magic: The Gathering"}}},
+  "Offers": {"Listings": [{"Price": {"Amount": 299.9, "Currency": "BRL"}, "SavingBasis": {"Amount": 399.9}, "MerchantInfo": {"Name": "Amazon.com.br"}}]}},
+ {"ASIN": "B000000002", "DetailPageURL": "https://www.amazon.com.br/dp/B000000002",
+  "ItemInfo": {"Title": {"DisplayValue": "Magic: The Gathering Kit Inicial 2025"}, "ByLineInfo": {"Brand": {"DisplayValue": "Magic: The Gathering"}}},
+  "Offers": {"Listings": [{"Price": {"Amount": 89.9, "Currency": "BRL"}, "SavingBasis": {"Amount": 119.9}, "MerchantInfo": {"Name": "Loja Parceira"}}]}},
+ {"ASIN": "B000000003", "DetailPageURL": "https://www.amazon.com.br/dp/B000000003",
+  "ItemInfo": {"Title": {"DisplayValue": "Pokémon TCG Booster Box Escarlate e Violeta"}},
+  "Offers": {"Listings": [{"Price": {"Amount": 799.0}, "SavingBasis": {"Amount": 999.0}, "MerchantInfo": {"Name": "Amazon.com.br"}}]}}
+]}}
