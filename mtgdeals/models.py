@@ -23,6 +23,9 @@ class Offer:
     # preenchidos após comparar com o histórico
     history_median: float | None = None
     history_min: float | None = None
+    # preenchido quando o anúncio casa com um item da lista de desejos
+    wish: str | None = None
+    wish_max: float | None = None
 
     @property
     def listed_discount(self) -> float:

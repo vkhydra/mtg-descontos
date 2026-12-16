@@ -1,63 +1,59 @@
 # mtg-descontos
 
-Procura descontos em **produtos selados oficiais de Magic: The Gathering** (booster box, collector,
-bundle, commander, kit inicial, Secret Lair…) no **Mercado Livre** e na **Amazon Brasil**.
+Alerta pessoal de descontos em **produtos selados oficiais de Magic: The Gathering**
+(booster box, collector, bundle, commander, kit inicial, Secret Lair…) no **Mercado Livre**
+e na **Amazon Brasil**, direto no seu **Telegram**.
 
-- Usa as **APIs oficiais** das duas lojas (sem scraping).
-- Filtra o que é lixo para esse objetivo: cartas avulsas, lotes, proxies, sleeves/acessórios, usados, outros TCGs.
-- Guarda **histórico de preços** em SQLite, para separar desconto real de "preço de" inflado.
-- Gera tabela no terminal + relatório HTML com filtros por loja/categoria.
-- Python 3.10+, sem dependências externas.
+- Roda sozinho no GitHub Actions a cada 6 horas (repositório privado, sem site público).
+- Usa as APIs oficiais das lojas (sem scraping).
+- Descarta carta avulsa, lote, proxy, sleeve/acessório, usado e outros TCGs.
+- Guarda histórico de preços (`data/precos.db`) para separar desconto real de "preço de" inflado.
+- **Lista de desejos** (`desejos.toml`): avisa quando um produto específico ficar abaixo do seu preço.
+- Não repete alerta do mesmo anúncio, a menos que o preço caia mais 3%.
 
-## Configuração
+## Configuração (uma vez só)
+
+### 1. Mercado Livre
+1. Entre em https://developers.mercadolivre.com.br/devcenter e clique em **Criar aplicação**.
+2. Preencha nome/descrição; em "URI de redirect" pode usar `https://github.com`.
+3. Copie o **App ID** (Client ID) e a **Chave secreta** (Client Secret).
+
+### 2. Bot do Telegram
+1. No Telegram, abra o **@BotFather**, mande `/newbot` e siga as instruções. Ele te dá um **token**.
+2. Abra uma conversa com o seu bot novo e mande qualquer mensagem (ex.: "oi").
+3. No navegador, abra `https://api.telegram.org/bot<SEU_TOKEN>/getUpdates`
+   e procure `"chat":{"id":123456789` — esse número é o seu **chat id**.
+
+### 3. Cadastrar os segredos no GitHub
+No repositório: **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Nome | Valor |
+|---|---|
+| `MELI_CLIENT_ID` | App ID do Mercado Livre |
+| `MELI_CLIENT_SECRET` | Chave secreta do Mercado Livre |
+| `TELEGRAM_BOT_TOKEN` | token do BotFather |
+| `TELEGRAM_CHAT_ID` | seu chat id |
+| `AMAZON_ACCESS_KEY`, `AMAZON_SECRET_KEY`, `AMAZON_PARTNER_TAG` | opcional (exige conta Amazon Associados com vendas) |
+
+### 4. Testar
+**Actions → Buscar descontos MTG → Run workflow.** Em ~1 minuto chegam os alertas no Telegram.
+O relatório HTML completo de cada execução fica em "Artifacts", na página da execução.
+
+## Ajustes
+
+- **Lista de desejos:** edite `desejos.toml` (dá para editar direto no site do GitHub).
+- **Desconto mínimo, buscas, frequência:** em `.github/workflows/buscar.yml`, mude o `cron` ou
+  acrescente opções ao comando, ex.: `--min-discount 20 --only-official --max-price 600`.
+- **O que conta como produto válido:** `mtgdeals/filters.py`.
+
+## Rodar no seu computador (opcional)
 
 ```bash
-cp .env.example .env   # preencha as credenciais
+cp .env.example .env            # preencha as chaves
+python3 -m mtgdeals             # tabela no terminal + descontos.html
+python3 -m mtgdeals --notify    # também manda os alertas no Telegram
+python3 -m mtgdeals --demo fixtures   # dados de exemplo, sem chaves
+python3 -m unittest discover -s tests -t .   # testes
 ```
 
-| Loja | O que precisa | Onde conseguir |
-|---|---|---|
-| Mercado Livre | `MELI_CLIENT_ID`, `MELI_CLIENT_SECRET` | Crie um app em https://developers.mercadolivre.com.br/devcenter |
-| Amazon | `AMAZON_ACCESS_KEY`, `AMAZON_SECRET_KEY`, `AMAZON_PARTNER_TAG` | Conta no Amazon Associados BR → Product Advertising API |
-
-Uma loja sem credenciais é ignorada (com aviso); dá para começar só com o Mercado Livre.
-
-## Uso
-
-```bash
-python -m mtgdeals                          # buscas padrão, desconto ≥ 10%
-python -m mtgdeals --min-discount 20 --only-official
-python -m mtgdeals -q "bundle edge of eternities" -q "foundations collector" --max-price 500
-python -m mtgdeals --category "Booster Box" --json saida.json
-python -m mtgdeals --demo fixtures          # roda offline com dados de exemplo
-```
-
-Rode periodicamente (ex.: `cron` a cada 6h) para o histórico ficar útil:
-
-```cron
-0 */6 * * * cd /caminho/mtg-descontos && python3 -m mtgdeals --html /var/www/mtg.html >> log.txt 2>&1
-```
-
-## Como o desconto é calculado
-
-- **Desc. anunciado**: `original_price` (ML) / `SavingBasis` (Amazon) contra o preço atual.
-- **vs. histórico**: preço atual contra a mediana dos últimos 60 dias registrada pelo app.
-- A lista é ordenada pelo maior dos dois. "menor preço visto" marca o mínimo histórico.
-
-## Testes
-
-```bash
-python -m unittest discover -s tests -t .
-```
-
-## Estrutura
-
-```
-mtgdeals/
-  filters.py       # regras de "é MTG selado oficial?" + categoria  ← ajuste aqui
-  mercadolivre.py  # API MLB (OAuth client_credentials)
-  amazon.py        # PA-API 5.0 com assinatura SigV4
-  store.py         # histórico SQLite
-  report.py        # tabela + HTML
-  cli.py           # linha de comando
-```
+Requer Python 3.11+, sem dependências externas.

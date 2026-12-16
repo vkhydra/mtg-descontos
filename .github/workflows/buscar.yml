@@ -2,13 +2,11 @@ name: Buscar descontos MTG
 
 on:
   schedule:
-    - cron: "17 */6 * * *"   # a cada 6 horas
+    - cron: "17 */6 * * *"   # a cada 6 horas (horário UTC)
   workflow_dispatch:          # botão "Run workflow" para rodar na hora
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: buscar
@@ -17,39 +15,39 @@ concurrency:
 jobs:
   buscar:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Rodar busca
+      - name: Rodar busca e enviar alertas
         env:
           MELI_CLIENT_ID: ${{ secrets.MELI_CLIENT_ID }}
           MELI_CLIENT_SECRET: ${{ secrets.MELI_CLIENT_SECRET }}
           AMAZON_ACCESS_KEY: ${{ secrets.AMAZON_ACCESS_KEY }}
           AMAZON_SECRET_KEY: ${{ secrets.AMAZON_SECRET_KEY }}
           AMAZON_PARTNER_TAG: ${{ secrets.AMAZON_PARTNER_TAG }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          mkdir -p site
           if [ -z "$MELI_CLIENT_ID" ] && [ -z "$AMAZON_ACCESS_KEY" ]; then
-            echo "Sem credenciais: publicando dados de exemplo"
-            python -m mtgdeals --demo fixtures --db data/precos.db --html site/index.html
-          else
-            python -m mtgdeals --db data/precos.db --html site/index.html --json site/ofertas.json
+            echo "::warning::Nenhuma credencial de loja cadastrada em Settings > Secrets. Nada a buscar."
+            exit 0
           fi
+          python -m mtgdeals --db data/precos.db --html descontos.html --notify
       - name: Salvar histórico de preços
         run: |
+          [ -f data/precos.db ] || exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f data/precos.db
           git diff --cached --quiet || git commit -m "Atualiza histórico de preços"
           git push
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - name: Guardar relatório da execução
+        if: hashFiles('descontos.html') != ''
+        uses: actions/upload-artifact@v4
         with:
-          path: site
-      - id: deploy
-        uses: actions/deploy-pages@v4
+          name: relatorio
+          path: descontos.html
+          retention-days: 7

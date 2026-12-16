@@ -17,7 +17,17 @@ CREATE TABLE IF NOT EXISTS prices (
     seen_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_prices_item ON prices(source, item_id, seen_at);
+CREATE TABLE IF NOT EXISTS notified (
+    source TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    price REAL NOT NULL,
+    notified_at TEXT NOT NULL,
+    PRIMARY KEY (source, item_id)
+);
 """
+
+# Só avisa de novo sobre o mesmo anúncio se o preço cair pelo menos isto.
+RENOTIFY_DROP = 0.03
 
 
 class PriceStore:
@@ -40,4 +50,14 @@ class PriceStore:
         self.db.executemany(
             "INSERT INTO prices VALUES (?,?,?,?,?,?)",
             [(o.source, o.item_id, o.title, o.price, o.original_price, o.seen_at) for o in offers])
+        self.db.commit()
+
+    def should_notify(self, o: Offer) -> bool:
+        row = self.db.execute("SELECT price FROM notified WHERE source=? AND item_id=?",
+                              (o.source, o.item_id)).fetchone()
+        return row is None or o.price <= row[0] * (1 - RENOTIFY_DROP)
+
+    def mark_notified(self, o: Offer) -> None:
+        self.db.execute("INSERT OR REPLACE INTO notified VALUES (?,?,?,?)",
+                        (o.source, o.item_id, o.price, o.seen_at))
         self.db.commit()

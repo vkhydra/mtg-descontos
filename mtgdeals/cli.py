@@ -12,6 +12,8 @@ from .mercadolivre import MercadoLivre
 from .models import Offer
 from .report import print_table, write_html
 from .store import PriceStore
+from .telegram import Telegram, format_offer
+from . import watchlist
 
 DEFAULT_QUERIES = [
     "magic the gathering booster box",
@@ -75,10 +77,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--html", default="descontos.html", help="relatório HTML de saída ('' para não gerar)")
     ap.add_argument("--json", help="também salva os resultados em JSON")
     ap.add_argument("--demo", metavar="DIR", help="usa respostas salvas em DIR em vez das APIs (ex.: fixtures)")
+    ap.add_argument("--wishlist", default="desejos.toml", help="arquivo da lista de desejos")
+    ap.add_argument("--notify", action="store_true", help="manda as ofertas novas para o seu Telegram")
+    ap.add_argument("--max-alerts", type=int, default=15, help="máximo de alertas por execução (padrão 15)")
     args = ap.parse_args(argv)
 
     load_env()
-    raw = load_fixtures(args.demo) if args.demo else collect(args.query or DEFAULT_QUERIES, args.pages)
+    wishes = watchlist.load(args.wishlist)
+    queries = list(dict.fromkeys((args.query or DEFAULT_QUERIES) + [w.busca for w in wishes]))
+    raw = load_fixtures(args.demo) if args.demo else collect(queries, args.pages)
 
     # dedup + classificação
     seen: dict[tuple[str, str], Offer] = {}
@@ -90,16 +97,17 @@ def main(argv: list[str] | None = None) -> int:
 
     store = PriceStore(args.db)
     store.enrich(offers)
+    watchlist.apply(wishes, offers)
     store.record(offers)
 
     result = [
         o for o in offers
-        if o.best_discount >= args.min_discount
+        if (o.best_discount >= args.min_discount or o.wish)
         and (args.max_price is None or o.price <= args.max_price)
         and (not args.only_official or o.official_store)
         and (not args.category or (o.category or "").lower() == args.category.lower())
     ]
-    result.sort(key=lambda o: o.best_discount, reverse=True)
+    result.sort(key=lambda o: (o.wish is not None, o.best_discount), reverse=True)
 
     print(f"{len(raw)} anúncios lidos, {len(offers)} produtos MTG selados, {len(result)} com desconto ≥ {args.min_discount:.0f}%\n")
     print_table(result)
@@ -108,7 +116,21 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\nRelatório: {Path(args.html).resolve()}")
     if args.json:
         Path(args.json).write_text(json.dumps([o.to_dict() for o in result], ensure_ascii=False, indent=2))
+    if args.notify:
+        notify(store, result, args.max_alerts)
     return 0
+
+
+def notify(store: PriceStore, offers: list[Offer], limit: int) -> None:
+    tg = Telegram()
+    if not tg.configured:
+        print("[aviso] Telegram não configurado (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID), sem alertas", file=sys.stderr)
+        return
+    new = [o for o in offers if store.should_notify(o)][:limit]
+    for o in new:
+        tg.send(format_offer(o))
+        store.mark_notified(o)
+    print(f"{len(new)} alerta(s) enviado(s) no Telegram", file=sys.stderr)
 
 
 if __name__ == "__main__":

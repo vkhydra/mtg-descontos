@@ -1,0 +1,16 @@
+# Sua lista de desejos. O app avisa quando algum destes ficar abaixo de preco_max,
+# mesmo sem "desconto" anunciado. Edite à vontade (dá para editar direto no site do GitHub).
+#
+# busca     = termo pesquisado nas lojas
+# contem    = (opcional) palavras que o título precisa ter; se omitido, usa as palavras da busca
+# preco_max = preço máximo em R$
+
+[[desejo]]
+busca = "magic foundations play booster box"
+contem = ["foundations", "booster"]
+preco_max = 850
+
+[[desejo]]
+busca = "magic edge of eternities bundle"
+contem = ["edge of eternities", "bundle"]
+preco_max = 280
